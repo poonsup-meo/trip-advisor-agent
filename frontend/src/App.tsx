@@ -418,16 +418,9 @@ function App() {
                 {result.itinerary.days.map((day) => (
                   <article key={day.day_number} className="day-card">
                     <h4>Day {day.day_number}</h4>
-                    <table>
-                      <tbody>
-                        {day.items.map((item) => (
-                          <tr key={`${day.day_number}-${item.time}-${item.activity}`}>
-                            <td><strong>{item.time}</strong></td>
-                            <td>{item.activity}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <p className="day-summary">
+                      {day.items.map((item) => item.activity).join(' ')}
+                    </p>
                   </article>
                 ))}
               </div>

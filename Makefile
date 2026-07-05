@@ -71,10 +71,10 @@ health:
 # Evaluation targets
 
 eval-generate:
-	agents-cli eval generate --dataset tests/eval/datasets/basic-dataset.json --output-artifacts artifacts/traces
+	agents-cli eval generate --dataset tests/eval/datasets/basic-dataset.json --output artifacts/traces/generated_traces.json
 
 eval-grade:
-	agents-cli eval grade --traces artifacts/traces/generated_traces.json --output-artifacts artifacts/grade_results
+	agents-cli eval grade --traces artifacts/traces/generated_traces.json --output artifacts/grade_results
 
 eval-run: eval-generate eval-grade
 	@echo "Evaluation complete. Results in artifacts/grade_results"

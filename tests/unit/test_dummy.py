@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 from app.schemas import TripPreferences
+from app.runtime_orchestrator import RoutedOrchestrator
 from app.security import evaluate_security_checkpoint
 
 
@@ -47,3 +48,30 @@ def test_security_checkpoint_short_circuits_prompt_injection() -> None:
     assert result.severity == "high"
     assert "ignore previous instructions" in result.matched_markers
     assert "system prompt" in result.matched_markers
+
+
+def test_coerce_timetable_supports_period_key_from_adk() -> None:
+    days = RoutedOrchestrator._coerce_timetable(
+        [
+            {
+                "day_number": 1,
+                "items": [
+                    {"period": "Morning", "activity": "Temple visit"},
+                    {"period": "Afternoon", "activity": "Market walk"},
+                    {"period": "Evening", "activity": "Dinner"},
+                ],
+            }
+        ]
+    )
+
+    assert len(days) == 1
+    assert [item.time for item in days[0].items] == ["Morning", "Afternoon", "Evening"]
+
+
+def test_coerce_timetable_parses_plain_text_labels_with_dash() -> None:
+    days = RoutedOrchestrator._coerce_timetable(
+        ["Morning - Shrine walk Afternoon - Food alley Evening - Riverfront dinner"]
+    )
+
+    assert len(days) == 1
+    assert [item.time for item in days[0].items] == ["Morning", "Afternoon", "Evening"]

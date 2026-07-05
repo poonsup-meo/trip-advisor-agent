@@ -365,6 +365,14 @@ textarea {
   line-height: 1.7;
 }
 
+.day-summary {
+  margin: 0.5rem 0 0;
+  color: #dbeafe;
+  line-height: 1.7;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 820px) {
   .hero {
     flex-direction: column;

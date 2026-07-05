@@ -16,6 +16,11 @@ dependencies = [
     "aiohttp>=3.13.4",
 ]
 
+[project.optional-dependencies]
+eval = [
+    "google-cloud-aiplatform[evaluation]>=1.114.0,<2.0.0",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8.2.0,<9.0.0",

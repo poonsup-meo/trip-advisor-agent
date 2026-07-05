@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 from dataclasses import dataclass
 from datetime import date
@@ -231,12 +232,24 @@ class RoutedOrchestrator:
                 if isinstance(items_data, list):
                     items: list[ItineraryItem] = []
                     for item in items_data:
+                        if isinstance(item, str):
+                            parsed = RoutedOrchestrator._parse_timetable_from_text(item)
+                            items.extend(parsed)
+                            continue
                         if not isinstance(item, dict):
                             continue
+
+                        time_value = item.get("time") or item.get("period") or item.get("slot")
+                        activity_value = (
+                            item.get("activity")
+                            or item.get("description")
+                            or item.get("plan")
+                            or item.get("text")
+                        )
                         items.append(
                             ItineraryItem(
-                                time=str(item.get("time") or "Morning"),
-                                activity=str(item.get("activity") or "Planned activity"),
+                                time=str(time_value or "Morning"),
+                                activity=str(activity_value or "Planned activity"),
                             )
                         )
                     if items:
@@ -244,14 +257,43 @@ class RoutedOrchestrator:
                         continue
 
             text = str(day)
+            parsed_items = RoutedOrchestrator._parse_timetable_from_text(text)
             timetable.append(
                 ItineraryDay(
                     day_number=index,
-                    items=[ItineraryItem(time="Morning", activity=text)],
+                    items=parsed_items,
                 )
             )
 
         return timetable
+
+    @staticmethod
+    def _parse_timetable_from_text(text: str) -> list[ItineraryItem]:
+        normalized = " ".join(text.split())
+        if not normalized:
+            return [ItineraryItem(time="Morning", activity="Planned activity")]
+
+        # Parse only explicit section markers to avoid splitting on incidental
+        # words like "afternoon" that appear inside normal sentences.
+        pattern = re.compile(r"\b(morning|afternoon|evening)\b\s*[:\-\u2013\u2014]\s*", re.IGNORECASE)
+        matches = list(pattern.finditer(normalized))
+
+        if not matches:
+            return [ItineraryItem(time="Morning", activity=normalized)]
+
+        items: list[ItineraryItem] = []
+
+        for i, match in enumerate(matches):
+            label = match.group(1).capitalize()
+            content_start = match.end()
+            content_end = matches[i + 1].start() if i + 1 < len(matches) else len(normalized)
+            activity = normalized[content_start:content_end].strip(" -;,.\n\t")
+            if activity:
+                items.append(ItineraryItem(time=label, activity=activity))
+
+        if not items:
+            return [ItineraryItem(time="Morning", activity=normalized)]
+        return items
 
     @staticmethod
     def _trip_day_count(

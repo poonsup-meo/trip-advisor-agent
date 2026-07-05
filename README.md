@@ -16,10 +16,8 @@ flowchart TD
 	D --> E[Destination Agent proposes travel styles]
 	E --> F[Planner Agent builds 3 plan options]
 	F --> G[User selects one plan]
-	G --> H[Hotel Agent creates hotel options]
-	G --> I[Itinerary Agent builds trip-day itinerary]
-	H --> J[API returns selected plan + hotels + itinerary]
-	I --> J
+    G --> I[Itinerary Agent builds trip-day itinerary]
+    I --> J[API returns selected plan + itinerary]
 	D -. debug only .-> K[Deterministic fallback path]
 ```
 
