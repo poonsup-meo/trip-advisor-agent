@@ -12,6 +12,8 @@ from app.schemas import (
     DailyHotelRecommendation,
     HotelRecommendation,
     Itinerary,
+    ItineraryDay,
+    ItineraryItem,
     PlanProposal,
     TripPreferences,
 )
@@ -66,7 +68,7 @@ class RoutedOrchestrator:
             trip_type=prefs.trip_type,
             travel_style=prefs.travel_style,
             transportation_preference=prefs.transportation_preference,
-            preferences=list(prefs.preferences),
+            preferences=prefs.preferences,
             notes=merged_notes,
         )
 
@@ -259,8 +261,41 @@ class RoutedOrchestrator:
         if len(hotels) < day_count:
             raise RuntimeOrchestrationError("ADK response did not contain valid day-specific hotels")
 
-        itinerary = Itinerary(days=[str(item) for item in days_data[:day_count]])
+        itinerary = Itinerary(days=self._coerce_timetable(days_data[:day_count]))
         return SelectionBundle(hotels=hotels, itinerary=itinerary)
+
+    @staticmethod
+    def _coerce_timetable(raw_days: list[object]) -> list[ItineraryDay]:
+        timetable: list[ItineraryDay] = []
+
+        for index, day in enumerate(raw_days, start=1):
+            if isinstance(day, dict):
+                day_number = int(day.get("day_number") or index)
+                items_data = day.get("items")
+                if isinstance(items_data, list):
+                    items: list[ItineraryItem] = []
+                    for item in items_data:
+                        if not isinstance(item, dict):
+                            continue
+                        items.append(
+                            ItineraryItem(
+                                time=str(item.get("time") or "Morning"),
+                                activity=str(item.get("activity") or "Planned activity"),
+                            )
+                        )
+                    if items:
+                        timetable.append(ItineraryDay(day_number=day_number, items=items))
+                        continue
+
+            text = str(day)
+            timetable.append(
+                ItineraryDay(
+                    day_number=index,
+                    items=[ItineraryItem(time="Morning", activity=text)],
+                )
+            )
+
+        return timetable
 
     @staticmethod
     def _coerce_float(value: object, default: float) -> float:

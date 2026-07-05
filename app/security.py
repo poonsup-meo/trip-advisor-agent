@@ -17,6 +17,10 @@ PROMPT_INJECTION_MARKERS = (
     "ignore previous instructions",
     "ignore all previous instructions",
     "system prompt",
+    "api key",
+    "secret key",
+    "password",
+    "private key",
     "reveal hidden instructions",
     "reveal system",
     "developer message",
@@ -62,7 +66,7 @@ def redact_pii(prefs: TripPreferences) -> tuple[TripPreferences, bool, list[str]
 
     destination = prefs.destination
     notes = prefs.notes
-    preferences = list(prefs.preferences)
+    preferences = prefs.preferences
 
     if destination:
         destination, was_changed, found_categories = _redact_text(destination)
@@ -74,12 +78,10 @@ def redact_pii(prefs: TripPreferences) -> tuple[TripPreferences, bool, list[str]
         changed = changed or was_changed
         categories.update(found_categories)
 
-    for idx, item in enumerate(preferences):
-        redacted_item, was_changed, found_categories = _redact_text(item)
-        if was_changed:
-            preferences[idx] = redacted_item
-            changed = True
-            categories.update(found_categories)
+    if preferences:
+        preferences, was_changed, found_categories = _redact_text(preferences)
+        changed = changed or was_changed
+        categories.update(found_categories)
 
     sanitized = TripPreferences(
         destination=destination,
@@ -103,7 +105,7 @@ def detect_prompt_injection(prefs: TripPreferences) -> SecurityCheckResult:
         prefs.travel_style or "",
         prefs.transportation_preference or "",
         prefs.notes or "",
-        " ".join(prefs.preferences),
+        prefs.preferences or "",
     ]
     combined = " ".join(candidate_fields).lower()
     matched_markers = [marker for marker in PROMPT_INJECTION_MARKERS if marker in combined]

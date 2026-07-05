@@ -24,6 +24,17 @@ type HotelOption = {
   rating?: number;
   price?: number;
   reason?: string;
+  homepage_url?: string;
+};
+
+type ItineraryItem = {
+  time: string;
+  activity: string;
+};
+
+type ItineraryDay = {
+  day_number: number;
+  items: ItineraryItem[];
 };
 
 type DailyHotelRecommendation = {
@@ -33,7 +44,7 @@ type DailyHotelRecommendation = {
 };
 
 type Itinerary = {
-  days: string[];
+  days: ItineraryDay[];
 };
 
 type SubmitResponse = {
@@ -61,6 +72,12 @@ type ManualReviewResponse = {
 
 type SelectResponse = {
   hotels: DailyHotelRecommendation[];
+  itinerary: Itinerary;
+  selected_hotel?: HotelOption | null;
+};
+
+type HotelSelectResponse = {
+  selected_hotel: HotelOption;
   itinerary: Itinerary;
 };
 
@@ -112,6 +129,7 @@ function App() {
   const [form, setForm] = useState<TripForm>(initialForm);
   const [loading, setLoading] = useState(false);
   const [selectionLoading, setSelectionLoading] = useState(false);
+  const [hotelSelectionLoading, setHotelSelectionLoading] = useState(false);
   const [error, setError] = useState('');
   const [submission, setSubmission] = useState<SubmitResponse | null>(null);
   const [manualReview, setManualReview] = useState<ManualReviewResponse | null>(null);
@@ -169,10 +187,7 @@ function App() {
           trip_type: form.trip_type,
           travel_style: form.travel_styles.join(', '),
           transportation_preference: form.transportation_preference,
-          preferences: form.preferences
-            .split(',')
-            .map((item) => item.trim())
-            .filter(Boolean),
+          preferences: form.preferences,
           notes: form.notes,
         }),
       });
@@ -218,11 +233,48 @@ function App() {
       }
 
       const data = (await response.json()) as SelectResponse;
-      setResult(data);
+      setResult({ ...data, selected_hotel: data.selected_hotel ?? null });
     } catch (selectError) {
       setError(selectError instanceof Error ? selectError.message : 'Failed to select plan.');
     } finally {
       setSelectionLoading(false);
+    }
+  }
+
+  async function handleSelectHotel(hotelName: string) {
+    if (!submission || !result) {
+      return;
+    }
+
+    setHotelSelectionLoading(true);
+    setError('');
+
+    try {
+      const response = await fetch(`/api/plans/${submission.user_id}/hotel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hotel_name: hotelName }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Hotel selection failed: ${response.status}`);
+      }
+
+      const data = (await response.json()) as HotelSelectResponse;
+      setResult((current) => {
+        if (!current) {
+          return current;
+        }
+        return {
+          ...current,
+          selected_hotel: data.selected_hotel,
+          itinerary: data.itinerary,
+        };
+      });
+    } catch (hotelError) {
+      setError(hotelError instanceof Error ? hotelError.message : 'Failed to select hotel.');
+    } finally {
+      setHotelSelectionLoading(false);
     }
   }
 
@@ -255,24 +307,6 @@ function App() {
         </section>
 
         {error ? <div className="alert">{error}</div> : null}
-
-        {manualReview ? (
-          <section className="card results-card">
-            <div className="section-heading">
-              <div>
-                <h2>Security review required</h2>
-                <p>{manualReview.reason ?? 'Your request was routed to manual review before model execution.'}</p>
-              </div>
-              <span className="pill muted">Severity: {manualReview.security?.severity ?? 'unknown'}</span>
-            </div>
-            <p>
-              Matched markers:{' '}
-              {(manualReview.security?.matched_markers && manualReview.security.matched_markers.length > 0)
-                ? manualReview.security.matched_markers.join(', ')
-                : 'none'}
-            </p>
-          </section>
-        ) : null}
 
         <section className="card form-card">
           <div className="section-heading">
@@ -363,6 +397,29 @@ function App() {
           </form>
         </section>
 
+        {manualReview ? (
+          <section className="card results-card">
+            <div className="section-heading">
+              <div>
+                <h2>Security review required</h2>
+                <p>{manualReview.reason ?? 'Your request was routed to manual review before model execution.'}</p>
+              </div>
+              <span className="pill muted">Severity: {manualReview.security?.severity ?? 'unknown'}</span>
+            </div>
+            {manualReview.security?.status === 'security_event' ? (
+              <div className="security-warning" role="alert">
+                Warning: Potential prompt injection detected. The request was blocked before model execution and routed to manual review.
+              </div>
+            ) : null}
+            <p>
+              Matched markers:{' '}
+              {(manualReview.security?.matched_markers && manualReview.security.matched_markers.length > 0)
+                ? manualReview.security.matched_markers.join(', ')
+                : 'none'}
+            </p>
+          </section>
+        ) : null}
+
         {submission ? (
           <section className="card results-card">
             <div className="section-heading">
@@ -430,6 +487,21 @@ function App() {
                         <span className="meta">
                           {hotel.rating?.toFixed(1)} rating · ${hotel.price?.toFixed(0)}
                         </span>
+                        {hotel.homepage_url ? (
+                          <p>
+                            <a href={hotel.homepage_url} target="_blank" rel="noreferrer">
+                              Hotel homepage
+                            </a>
+                          </p>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="ghost-button"
+                          onClick={() => handleSelectHotel(hotel.name)}
+                          disabled={hotelSelectionLoading}
+                        >
+                          {result.selected_hotel?.name === hotel.name ? 'Selected hotel' : 'Select this hotel'}
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -439,11 +511,32 @@ function App() {
 
             <div className="itinerary-panel">
               <h3>Itinerary</h3>
-              <ol className="itinerary-list">
+              {result.selected_hotel ? (
+                <p className="meta">Using hotel: {result.selected_hotel.name}</p>
+              ) : null}
+              <div className="stack">
                 {result.itinerary.days.map((day) => (
-                  <li key={day}>{day}</li>
+                  <article key={day.day_number} className="day-card">
+                    <h4>Day {day.day_number}</h4>
+                    <table>
+                      <tbody>
+                        {day.items.map((item) => (
+                          <tr key={`${day.day_number}-${item.time}-${item.activity}`}>
+                            <td><strong>{item.time}</strong></td>
+                            <td>{item.activity}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </article>
                 ))}
-              </ol>
+              </div>
+            </div>
+
+            <div className="actions">
+              <button type="button" className="primary-button" onClick={resetFlow}>
+                Plan another trip
+              </button>
             </div>
           </section>
         ) : null}

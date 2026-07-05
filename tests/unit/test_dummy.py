@@ -19,7 +19,7 @@ def test_security_checkpoint_redacts_travel_pii_categories() -> None:
     prefs = TripPreferences(
         destination="Tokyo",
         notes="Contact me at alice@example.com, card 4111-1111-1111-1111, passport A12345678",
-        preferences=["Use tracking ID 1Z999AA10123456784"],
+        preferences="Use tracking ID 1Z999AA10123456784",
     )
 
     result = evaluate_security_checkpoint(prefs)
@@ -30,7 +30,7 @@ def test_security_checkpoint_redacts_travel_pii_categories() -> None:
     assert result.redacted_categories == ["email", "passport", "payment_card", "tracking_id"]
     assert result.sanitized_prefs is not None
     assert "[REDACTED]" in (result.sanitized_prefs.notes or "")
-    assert "[REDACTED]" in " ".join(result.sanitized_prefs.preferences)
+    assert "[REDACTED]" in (result.sanitized_prefs.preferences or "")
 
 
 def test_security_checkpoint_short_circuits_prompt_injection() -> None:

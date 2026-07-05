@@ -11,7 +11,7 @@ class TripPreferences(BaseModel):
     trip_type: Optional[str] = None
     travel_style: Optional[str] = None
     transportation_preference: Optional[str] = None
-    preferences: List[str] = Field(default_factory=list)
+    preferences: Optional[str] = None
     notes: Optional[str] = None
 
 
@@ -27,8 +27,18 @@ class PlanProposal(BaseModel):
     score: Optional[float] = None
 
 
+class ItineraryItem(BaseModel):
+    time: str
+    activity: str
+
+
+class ItineraryDay(BaseModel):
+    day_number: int
+    items: List[ItineraryItem]
+
+
 class Itinerary(BaseModel):
-    days: List[str]
+    days: List[ItineraryDay]
 
 
 class HotelRecommendation(BaseModel):
@@ -36,6 +46,7 @@ class HotelRecommendation(BaseModel):
     rating: Optional[float] = None
     price: Optional[float] = None
     reason: Optional[str] = None
+    homepage_url: Optional[str] = None
 
 
 class DailyHotelRecommendation(BaseModel):
@@ -46,3 +57,7 @@ class DailyHotelRecommendation(BaseModel):
 
 class PlanSelection(BaseModel):
     plan_id: int
+
+
+class HotelSelection(BaseModel):
+    hotel_name: str
