@@ -1,7 +1,7 @@
 import logging
 
 from fastapi import FastAPI, HTTPException
-from app.schemas import HotelSelection, Itinerary, PlanSelection, PlanProposal, TripPreferences
+from app.schemas import Itinerary, PlanSelection, TripPreferences
 from app.config import settings
 from app.runtime_orchestrator import RoutedOrchestrator
 from app.security import SecurityCheckResult, evaluate_security_checkpoint
@@ -14,8 +14,6 @@ logger = logging.getLogger("trip_advisor.security")
 _prefs_store = {}
 _plans_store = {}
 _itineraries = {}
-_hotels_store = {}
-_selected_hotels = {}
 _next_user_id = 1
 
 
@@ -128,17 +126,12 @@ def select_plan(user_id: int, selection: PlanSelection):
 
     selection_bundle, runtime_metadata = orchestrator.build_selection_bundle(selected, prefs)
     itinerary = selection_bundle.itinerary
-    hotels = selection_bundle.hotels
 
     _itineraries[user_id] = {"plan": selected, "itinerary": itinerary}
-    _hotels_store[user_id] = hotels
-    _selected_hotels[user_id] = None
 
     return {
         "selected": selected,
-        "hotels": hotels,
         "itinerary": itinerary,
-        "selected_hotel": None,
         "orchestration": {
             "mode_requested": runtime_metadata.mode_requested,
             "mode_used": runtime_metadata.mode_used,
@@ -151,66 +144,10 @@ def select_plan(user_id: int, selection: PlanSelection):
     }
 
 
-@app.post("/plans/{user_id}/hotel")
-def select_hotel(user_id: int, selection: HotelSelection):
-    hotels = _hotels_store.get(user_id)
-    itinerary_entry = _itineraries.get(user_id)
-    prefs = _prefs_store.get(user_id)
-
-    if not hotels:
-        raise HTTPException(status_code=404, detail="No hotel recommendations found for user")
-    if not itinerary_entry:
-        raise HTTPException(status_code=404, detail="No itinerary context found for user")
-    if not prefs:
-        raise HTTPException(status_code=404, detail="No preferences found for user")
-
-    selected_option = None
-    for day in hotels:
-        for option in day.options:
-            if option.name == selection.hotel_name:
-                selected_option = option
-                break
-        if selected_option:
-            break
-
-    if not selected_option:
-        raise HTTPException(status_code=404, detail="Selected hotel not found")
-
-    selected_plan = itinerary_entry.get("plan")
-    if not isinstance(selected_plan, PlanProposal):
-        raise HTTPException(status_code=500, detail="Invalid itinerary context")
-
-    itinerary = orchestrator.deterministic.build_itinerary_for_selected_hotel(
-        selected_plan=selected_plan,
-        prefs=prefs,
-        selected_hotel_name=selected_option.name,
-    )
-
-    _selected_hotels[user_id] = selected_option
-    _itineraries[user_id] = {
-        "plan": selected_plan,
-        "itinerary": itinerary,
-        "selected_hotel": selected_option,
-    }
-
-    return {
-        "selected_hotel": selected_option,
-        "itinerary": itinerary,
-    }
-
-
 @app.get("/itinerary/{user_id}")
 def get_itinerary(user_id: int):
     entry = _itineraries.get(user_id)
     if not entry:
         raise HTTPException(status_code=404, detail="No itinerary found for user")
     return entry
-
-
-@app.get("/hotels/{user_id}")
-def get_hotels(user_id: int):
-    hotels = _hotels_store.get(user_id)
-    if not hotels:
-        raise HTTPException(status_code=404, detail="No hotel recommendations found for user")
-    return {"hotels": hotels}
 

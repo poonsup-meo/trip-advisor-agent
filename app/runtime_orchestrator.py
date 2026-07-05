@@ -1,5 +1,4 @@
 import json
-import re
 import subprocess
 from dataclasses import dataclass
 from datetime import date
@@ -9,8 +8,6 @@ from app.config import Settings
 from app.mcp_adapter import MCPTravelContextClient
 from app.schemas import (
     DestinationRecommendation,
-    DailyHotelRecommendation,
-    HotelRecommendation,
     Itinerary,
     ItineraryDay,
     ItineraryItem,
@@ -124,7 +121,7 @@ class RoutedOrchestrator:
                 mode_used="deterministic",
                 mcp_used=False,
                 mcp_source="not_used",
-                stage_trace=["hotel", "itinerary"],
+                stage_trace=["itinerary"],
                 concept_evidence=concept_evidence,
             )
 
@@ -135,7 +132,7 @@ class RoutedOrchestrator:
                 mode_used="adk_cli",
                 mcp_used=False,
                 mcp_source="not_used",
-                stage_trace=["hotel", "itinerary"],
+                stage_trace=["itinerary"],
                 concept_evidence=concept_evidence,
             )
         except Exception as exc:  # noqa: BLE001
@@ -145,7 +142,7 @@ class RoutedOrchestrator:
                 mode_used="deterministic",
                 mcp_used=False,
                 mcp_source="not_used",
-                stage_trace=["hotel", "itinerary", "fallback_deterministic"],
+                stage_trace=["itinerary", "fallback_deterministic"],
                 concept_evidence=concept_evidence,
                 fallback_reason=str(exc),
             )
@@ -208,61 +205,20 @@ class RoutedOrchestrator:
         )
         prompt = (
             "You are a travel planning agent. "
-            "Return only valid JSON with keys hotels and itinerary_days. "
-            f"hotels must contain exactly {day_count} objects, one per itinerary day. "
-            "Each hotel object must contain day_number, reason, and options. "
-            "Each options array must contain exactly 3 objects with name, rating, price, reason. "
+            "Return only valid JSON with key itinerary_days. "
             f"itinerary_days must contain exactly {day_count} strings. "
             f"Selected plan: {selected_plan.model_dump_json()} "
             f"User preferences: {prefs.model_dump_json()}"
         )
 
         payload = self._run_agents_cli_json(prompt)
-        hotels_data = payload.get("hotels")
         days_data = payload.get("itinerary_days")
 
-        if not isinstance(hotels_data, list) or len(hotels_data) < day_count:
-            raise RuntimeOrchestrationError("Missing or invalid hotels from adk_cli")
         if not isinstance(days_data, list) or len(days_data) < day_count:
             raise RuntimeOrchestrationError("Missing or invalid itinerary_days from adk_cli")
 
-        hotels: list[DailyHotelRecommendation] = []
-        for entry in hotels_data[:day_count]:
-            if not isinstance(entry, dict):
-                continue
-            options_data = entry.get("options")
-            if not isinstance(options_data, list) or len(options_data) < 3:
-                continue
-
-            options: list[HotelRecommendation] = []
-            for option in options_data[:3]:
-                if not isinstance(option, dict):
-                    continue
-                options.append(
-                    HotelRecommendation(
-                        name=str(option.get("name") or "Hotel"),
-                        rating=self._coerce_float(option.get("rating"), default=4.2),
-                        price=self._coerce_float(option.get("price"), default=180.0),
-                        reason=str(option.get("reason") or "Matched to the day's trip conditions."),
-                    )
-                )
-
-            if len(options) < 3:
-                continue
-
-            hotels.append(
-                DailyHotelRecommendation(
-                    day_number=int(entry.get("day_number") or len(hotels) + 1),
-                    reason=str(entry.get("reason") or "Aligned with the day's transit and pacing needs."),
-                    options=options,
-                )
-            )
-
-        if len(hotels) < day_count:
-            raise RuntimeOrchestrationError("ADK response did not contain valid day-specific hotels")
-
         itinerary = Itinerary(days=self._coerce_timetable(days_data[:day_count]))
-        return SelectionBundle(hotels=hotels, itinerary=itinerary)
+        return SelectionBundle(itinerary=itinerary)
 
     @staticmethod
     def _coerce_timetable(raw_days: list[object]) -> list[ItineraryDay]:
@@ -296,26 +252,6 @@ class RoutedOrchestrator:
             )
 
         return timetable
-
-    @staticmethod
-    def _coerce_float(value: object, default: float) -> float:
-        if value is None:
-            return default
-        if isinstance(value, (int, float)):
-            return float(value)
-
-        text = str(value).strip()
-        if not text:
-            return default
-
-        match = re.search(r"-?\d+(?:\.\d+)?", text.replace(",", ""))
-        if not match:
-            return default
-
-        try:
-            return float(match.group(0))
-        except ValueError:
-            return default
 
     @staticmethod
     def _trip_day_count(
@@ -383,7 +319,6 @@ class RoutedOrchestrator:
             "destination_recommendation",
             "style_options",
             "plans",
-            "hotels",
             "itinerary_days",
         }
         for candidate in reversed(candidates):

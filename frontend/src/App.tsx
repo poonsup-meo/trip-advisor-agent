@@ -19,14 +19,6 @@ type PlanProposal = {
   score?: number;
 };
 
-type HotelOption = {
-  name: string;
-  rating?: number;
-  price?: number;
-  reason?: string;
-  homepage_url?: string;
-};
-
 type ItineraryItem = {
   time: string;
   activity: string;
@@ -35,12 +27,6 @@ type ItineraryItem = {
 type ItineraryDay = {
   day_number: number;
   items: ItineraryItem[];
-};
-
-type DailyHotelRecommendation = {
-  day_number: number;
-  reason: string;
-  options: HotelOption[];
 };
 
 type Itinerary = {
@@ -71,13 +57,6 @@ type ManualReviewResponse = {
 };
 
 type SelectResponse = {
-  hotels: DailyHotelRecommendation[];
-  itinerary: Itinerary;
-  selected_hotel?: HotelOption | null;
-};
-
-type HotelSelectResponse = {
-  selected_hotel: HotelOption;
   itinerary: Itinerary;
 };
 
@@ -129,7 +108,6 @@ function App() {
   const [form, setForm] = useState<TripForm>(initialForm);
   const [loading, setLoading] = useState(false);
   const [selectionLoading, setSelectionLoading] = useState(false);
-  const [hotelSelectionLoading, setHotelSelectionLoading] = useState(false);
   const [error, setError] = useState('');
   const [submission, setSubmission] = useState<SubmitResponse | null>(null);
   const [manualReview, setManualReview] = useState<ManualReviewResponse | null>(null);
@@ -233,48 +211,11 @@ function App() {
       }
 
       const data = (await response.json()) as SelectResponse;
-      setResult({ ...data, selected_hotel: data.selected_hotel ?? null });
+      setResult(data);
     } catch (selectError) {
       setError(selectError instanceof Error ? selectError.message : 'Failed to select plan.');
     } finally {
       setSelectionLoading(false);
-    }
-  }
-
-  async function handleSelectHotel(hotelName: string) {
-    if (!submission || !result) {
-      return;
-    }
-
-    setHotelSelectionLoading(true);
-    setError('');
-
-    try {
-      const response = await fetch(`/api/plans/${submission.user_id}/hotel`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hotel_name: hotelName }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Hotel selection failed: ${response.status}`);
-      }
-
-      const data = (await response.json()) as HotelSelectResponse;
-      setResult((current) => {
-        if (!current) {
-          return current;
-        }
-        return {
-          ...current,
-          selected_hotel: data.selected_hotel,
-          itinerary: data.itinerary,
-        };
-      });
-    } catch (hotelError) {
-      setError(hotelError instanceof Error ? hotelError.message : 'Failed to select hotel.');
-    } finally {
-      setHotelSelectionLoading(false);
     }
   }
 
@@ -297,7 +238,7 @@ function App() {
             <p className="eyebrow">ADK CLI-first travel planning</p>
             <h1>TripAdvisorAgent</h1>
             <p className="lede">
-              Build a trip, review three plan options, then choose one to generate daily hotels and a day-by-day itinerary.
+              Build a trip, review three plan options, then choose one to generate a day-by-day itinerary.
             </p>
           </div>
           <div className="hero-meta">
@@ -426,7 +367,7 @@ function App() {
               <div>
                 <h2>Three plan options</h2>
                 <p>
-                  Select one plan to generate daily hotel options and the final itinerary.
+                  Select one plan to generate the final itinerary.
                 </p>
               </div>
               <span className="pill">User ID {submission.user_id}</span>
@@ -455,7 +396,7 @@ function App() {
                   </div>
                   <p>{plan.summary}</p>
                   <span className="plan-action">
-                    {selectionLoading && selectedPlanId === plan.id ? 'Generating hotels and itinerary...' : 'Choose this plan'}
+                    {selectionLoading && selectedPlanId === plan.id ? 'Generating itinerary...' : 'Choose this plan'}
                   </span>
                 </button>
               ))}
@@ -467,53 +408,12 @@ function App() {
           <section className="card results-card">
             <div className="section-heading">
               <div>
-                <h2>Hotels by day and itinerary</h2>
-                <p>Each day includes hotel options plus the reason behind the recommendation.</p>
+                <h2>Itinerary</h2>
+                <p>Day-by-day schedule based on your selected plan.</p>
               </div>
             </div>
 
-            <div className="stack">
-              {result.hotels.map((day) => (
-                <article key={day.day_number} className="day-card">
-                  <div className="section-heading compact">
-                    <h3>Day {day.day_number}</h3>
-                    <p>{day.reason}</p>
-                  </div>
-                  <div className="hotel-grid">
-                    {day.options.map((hotel) => (
-                      <div key={hotel.name} className="hotel-card">
-                        <strong>{hotel.name}</strong>
-                        <p>{hotel.reason}</p>
-                        <span className="meta">
-                          {hotel.rating?.toFixed(1)} rating · ${hotel.price?.toFixed(0)}
-                        </span>
-                        {hotel.homepage_url ? (
-                          <p>
-                            <a href={hotel.homepage_url} target="_blank" rel="noreferrer">
-                              Hotel homepage
-                            </a>
-                          </p>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="ghost-button"
-                          onClick={() => handleSelectHotel(hotel.name)}
-                          disabled={hotelSelectionLoading}
-                        >
-                          {result.selected_hotel?.name === hotel.name ? 'Selected hotel' : 'Select this hotel'}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              ))}
-            </div>
-
             <div className="itinerary-panel">
-              <h3>Itinerary</h3>
-              {result.selected_hotel ? (
-                <p className="meta">Using hotel: {result.selected_hotel.name}</p>
-              ) : null}
               <div className="stack">
                 {result.itinerary.days.map((day) => (
                   <article key={day.day_number} className="day-card">

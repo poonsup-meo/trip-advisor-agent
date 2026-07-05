@@ -41,23 +41,5 @@ class Itinerary(BaseModel):
     days: List[ItineraryDay]
 
 
-class HotelRecommendation(BaseModel):
-    name: str
-    rating: Optional[float] = None
-    price: Optional[float] = None
-    reason: Optional[str] = None
-    homepage_url: Optional[str] = None
-
-
-class DailyHotelRecommendation(BaseModel):
-    day_number: int
-    reason: str
-    options: List[HotelRecommendation]
-
-
 class PlanSelection(BaseModel):
     plan_id: int
-
-
-class HotelSelection(BaseModel):
-    hotel_name: str
