@@ -41,3 +41,7 @@ dist/
 
 # Documentation
 docs/
+
+# Local runtime artifacts
+.google-agents-cli/run_server.log
+app/.adk/session.db

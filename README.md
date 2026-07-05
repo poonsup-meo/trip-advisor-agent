@@ -1,6 +1,10 @@
 # trip-advisor-agent
 
+![TripAdvisorAgent cover image](artifacts/TripAdvisorAgentCoverImage.png)
+
 Travel planning assistant with a FastAPI backend and React frontend. The backend provides a prototype flow for questionnaire intake, plan proposals, plan selection, and itinerary retrieval.
+
+[Watch the project demo on YouTube](https://youtu.be/cRivUIaXzJQ)
 
 ## Workflow Summary
 
@@ -8,14 +12,14 @@ The backend uses an ADK CLI-first workflow. Deterministic mode stays available f
 
 ```mermaid
 flowchart TD
-	A[User submits trip preferences] --> B[Intake Agent normalizes input]
+	A[User submits Trip Questionnaire] --> B[Intake Agent normalizes input]
     B --> S[Security checkpoint: redact PII + detect injection]
-    S --> C["MCP context enrichment [optional]"]
-    S --> R[Manual review on security event]
+    S -. passed .-> C["MCP context enrichment [optional]"]
+    S -. failed .-> R[Terminate with security warning]
     C --> D[ADK CLI planning path]
 	D --> E[Destination Agent proposes travel styles]
 	E --> F[Planner Agent builds 3 plan options]
-	F --> G[User selects one plan]
+	F --> G[User select plan]
     G --> I[Itinerary Agent builds trip-day itinerary]
     I --> J[API returns selected plan + itinerary]
 	D -. debug only .-> K[Deterministic fallback path]
@@ -82,12 +86,13 @@ Before you begin, ensure you have:
     By default, planning runs in `adk_cli` mode. Use `WORKFLOW_MODE=deterministic` only for simpler debugging.
 
 5. Open the frontend in your browser and walk through the questionnaire.
-6. Select a plan to generate day-specific hotel options and the itinerary.
-7. [Opional] Run evaluation scenarios with:
+6. Select a plan to generate the final itinerary.
+7. [Optional] Run evaluation scenarios with:
 
     ```bash
     make eval-run
     ```
+
 ## Commands
 
 | Command | Description |
